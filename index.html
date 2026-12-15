@@ -119,6 +119,29 @@
     color: #6b7078;
   }
 
+  /* Напоминания */
+  .remind-row { margin-top: 8px; }
+  .remind-row.hidden { display: none; }
+
+  .remind-row input {
+    background: #2a2c33;
+    border: 1px solid #3a3d45;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 14px;
+    color: #e8e8ea;
+    font-family: inherit;
+    outline: none;
+    color-scheme: dark;
+  }
+  .remind-row input:focus { border-color: #6c8cff; }
+
+  .bell-overdue {
+    color: #ff6b6b;
+    font-weight: 600;
+    margin-right: 8px;
+  }
+
   /* Поиск */
   .search-row {
     margin-bottom: 14px;
@@ -319,8 +342,12 @@
     <textarea id="input" placeholder="Новая заметка…"></textarea>
     <div class="input-row">
       <button class="toggle" id="taskToggle" title="Заметка-задача: можно отметить выполненной">☑ Задача</button>
+      <button class="toggle" id="remindToggle" title="Напоминание на дату и время">🔔</button>
       <button class="add" onclick="addNote()">Добавить</button>
       <span class="hint">Ctrl+Enter — добавить</span>
+    </div>
+    <div class="remind-row hidden" id="remindRow">
+      <input type="datetime-local" id="remindAt">
     </div>
   </div>
 
@@ -596,6 +623,14 @@
         meta.className = "meta";
         const date = document.createElement("span");
         date.textContent = fmtDate(n.ts);
+        if (n.reminder) {
+          const bell = document.createElement("span");
+          const due = new Date(n.reminder).getTime();
+          const overdue = !n.reminded && due <= Date.now() && !(n.type === "task" && n.done);
+          bell.textContent = "🔔 " + fmtDate(due);
+          if (overdue) bell.className = "bell-overdue";
+          meta.append(bell);
+        }
         const del = document.createElement("button");
         del.className = "del";
         del.textContent = "✕";
@@ -616,17 +651,26 @@
     if (!text) return;
 
     const notes = loadNotes();
-    notes.push({
+    const note = {
       id: Date.now() + "-" + Math.random().toString(36).slice(2),
       text: text,
       ts: Date.now(),
       type: taskMode ? "task" : "note",
-      done: false
-    });
+      done: false,
+      reminder: null,
+      reminded: false
+    };
+    if (remindMode) {
+      const v = document.getElementById("remindAt").value;
+      if (v) note.reminder = v;
+    }
+    notes.push(note);
     saveNotes(notes);
 
     input.value = "";
     setTaskMode(false);
+    setRemind(false);
+    document.getElementById("remindAt").value = "";
     input.focus();
     render();
     scheduleSync();
@@ -655,6 +699,54 @@
     document.getElementById("taskToggle").classList.toggle("active", v);
   }
   document.getElementById("taskToggle").addEventListener("click", () => setTaskMode(!taskMode));
+
+  let remindMode = false;
+  function setRemind(v) {
+    remindMode = v;
+    document.getElementById("remindToggle").classList.toggle("active", v);
+    document.getElementById("remindRow").classList.toggle("hidden", !v);
+    if (v) {
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+      const inp = document.getElementById("remindAt");
+      if (!inp.value) {
+        const d = new Date(Date.now() + 3600000);
+        const pad = n => String(n).padStart(2, "0");
+        inp.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+      inp.focus();
+    }
+  }
+  document.getElementById("remindToggle").addEventListener("click", () => setRemind(!remindMode));
+
+  function checkReminders() {
+    const notes = loadNotes();
+    let changed = false;
+    const now = Date.now();
+    notes.forEach(n => {
+      if (!n.reminder || n.reminded) return;
+      if (n.type === "task" && n.done) return; // выполненную задачу не будим
+      if (new Date(n.reminder).getTime() <= now) {
+        n.reminded = true;
+        changed = true;
+        fireNotification(n);
+      }
+    });
+    if (changed) {
+      saveNotes(notes);
+      render();
+      scheduleSync();
+    }
+  }
+
+  function fireNotification(n) {
+    if (!("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+    try {
+      new Notification("🔔 Заметки", { body: n.text, tag: String(n.id) });
+    } catch (e) { /* не критично */ }
+  }
 
   /* ---------- экспорт / импорт (файлом) ---------- */
 
@@ -728,8 +820,12 @@
   });
   setInterval(() => { if (loadCfg() && !document.hidden) syncNow(); }, 60000);
 
+  // проверка напоминаний каждые 15 секунд
+  setInterval(checkReminders, 15000);
+
   // старт
   render();
+  checkReminders();
   if (loadCfg()) {
     syncNow();
   } else {
