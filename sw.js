@@ -1,5 +1,5 @@
 // Service worker: кэширует приложение, чтобы оно открывалось без интернета.
-const CACHE = "zametki-v1";
+const CACHE = "zametki-v2";
 const ASSETS = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

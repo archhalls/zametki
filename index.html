@@ -64,6 +64,11 @@
     margin-bottom: 14px;
     min-height: 16px;
   }
+
+  .ver {
+    font-size: 11px;
+    color: #4c5058;
+  }
   .sync-status.ok { color: #7dcf8e; }
   .sync-status.busy { color: #9aa0a8; }
   .sync-status.err { color: #ff6b6b; }
@@ -330,6 +335,7 @@
       <button class="tool" onclick="document.getElementById('importFile').click()" title="Загрузить заметки из файла экспорта">⬆</button>
       <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importNotes(this)">
       <button class="tool" onclick="openModal()" title="Настройки синхронизации">⚙</button>
+      <span class="ver" title="Версия приложения">v0.3</span>
     </div>
   </div>
 
