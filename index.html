@@ -517,7 +517,7 @@
     syncing = true;
     setStatus("Синхронизация…", "busy");
     try {
-      const remote = await ghGet();
+      let remote = await ghGet();
       const local = loadNotes();
 
       let toPush;
@@ -531,7 +531,21 @@
       render();
 
       if (toPush.length > 0) {
-        await ghPut(toPush, remote ? remote.sha : null);
+        try {
+          await ghPut(toPush, remote ? remote.sha : null);
+        } catch (e) {
+          if (/40[39]/.test(e.message)) {
+            // файл на GitHub изменился (второе устройство) — перечитываем, сливаем и пробуем ещё раз
+            remote = await ghGet();
+            const merged = mergeNotes(loadNotes(), remote ? (remote.notes || []) : []);
+            saveNotes(merged);
+            toPush = merged;
+            render();
+            await ghPut(toPush, remote ? remote.sha : null);
+          } else {
+            throw e;
+          }
+        }
       }
       setStatus("Синхронизировано ✓ (" + toPush.length + ")", "ok");
     } catch (e) {
@@ -569,7 +583,7 @@
   }
 
   function render() {
-    const notes = loadNotes();
+    const notes = loadNotes().filter(n => !n.deleted);
     const list = document.getElementById("list");
     list.innerHTML = "";
 
@@ -688,7 +702,16 @@
   }
 
   function removeNote(id) {
-    saveNotes(loadNotes().filter(n => n.id !== id));
+    const notes = loadNotes();
+    const note = notes.find(n => n.id === id);
+    if (!note) return;
+    // Не стираем, а помечаем как удалённую («надгробие»):
+    // пометка синхронизируется как обычное изменение и не даёт
+    // копии с другого устройства «воскресить» заметку.
+    note.deleted = true;
+    note.deletedAt = Date.now();
+    note.ts = Date.now(); // свежий ts, чтобы маркер победил при слиянии
+    saveNotes(notes);
     render();
     scheduleSync();
   }
@@ -725,6 +748,7 @@
     let changed = false;
     const now = Date.now();
     notes.forEach(n => {
+      if (n.deleted) return;
       if (!n.reminder || n.reminded) return;
       if (n.type === "task" && n.done) return; // выполненную задачу не будим
       if (new Date(n.reminder).getTime() <= now) {
@@ -751,7 +775,7 @@
   /* ---------- экспорт / импорт (файлом) ---------- */
 
   function exportNotes() {
-    const blob = new Blob([JSON.stringify(loadNotes(), null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(loadNotes().filter(n => !n.deleted), null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "zametki-backup.json";
