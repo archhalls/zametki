@@ -847,6 +847,11 @@
   // проверка напоминаний каждые 15 секунд
   setInterval(checkReminders, 15000);
 
+  // service worker: офлайн-режим (только на https, локально не нужен)
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js");
+  }
+
   // старт
   render();
   checkReminders();
