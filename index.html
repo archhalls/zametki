@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Записки</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: #1e1f24;
+    color: #e8e8ea;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 640px;
+    padding: 24px 16px 60px;
+  }
+
+  h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #9aa0a8;
+    margin-bottom: 16px;
+  }
+
+  /* Поле ввода */
+  .input-area {
+    position: sticky;
+    top: 0;
+    background: #1e1f24;
+    padding-bottom: 12px;
+    z-index: 10;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 72px;
+    resize: vertical;
+    background: #2a2c33;
+    border: 1px solid #3a3d45;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 16px;
+    color: #e8e8ea;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s;
+  }
+
+  textarea:focus { border-color: #6c8cff; }
+
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    align-items: center;
+  }
+
+  button.add {
+    background: #5a7dff;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 22px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.add:hover { background: #4a6cf0; }
+  button.add:active { transform: scale(.97); }
+
+  .hint {
+    font-size: 12px;
+    color: #6b7078;
+  }
+
+  /* Список заметок */
+  .note {
+    background: #26282f;
+    border: 1px solid #33363e;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.5;
+  }
+
+  .note .meta {
+    font-size: 12px;
+    color: #6b7078;
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .note .del {
+    background: none;
+    border: none;
+    color: #6b7078;
+    font-size: 14px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  .note:hover .del { opacity: 1; }
+  .note .del:hover { color: #ff6b6b; }
+
+  /* Режим задачи */
+  .toggle {
+    background: #2a2c33;
+    border: 1px solid #3a3d45;
+    color: #9aa0a8;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .toggle.active {
+    border-color: #5a7dff;
+    color: #fff;
+    background: #2f3a5e;
+  }
+
+  .task-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .check {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    border-radius: 50%;
+    border: 2px solid #6c8cff;
+    background: none;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    color: transparent;
+    padding: 0;
+  }
+  .check:hover { background: #2f3a5e; }
+  .note.done .check {
+    background: #5a7dff;
+    border-color: #5a7dff;
+    color: #fff;
+  }
+  .note.done .task-text {
+    text-decoration: line-through;
+    color: #6b7078;
+  }
+
+  .empty {
+    text-align: center;
+    color: #6b7078;
+    padding: 40px 0;
+    font-size: 14px;
+  }
+
+  /* Поиск */
+  .search-row {
+    margin-bottom: 14px;
+  }
+
+  input.search {
+    width: 100%;
+    background: #2a2c33;
+    border: 1px solid #3a3d45;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 15px;
+    color: #e8e8ea;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s;
+  }
+
+  input.search:focus { border-color: #6c8cff; }
+
+  mark {
+    background: #5a7dff;
+    color: #fff;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Заметки</h1>
+
+  <div class="input-area">
+    <div class="search-row">
+      <input type="text" class="search" id="search" placeholder="🔍 Поиск по всем заметкам… (нажмите /)">
+    </div>
+    <textarea id="input" placeholder="Новая заметка…"></textarea>
+    <div class="input-row">
+      <button class="toggle" id="taskToggle" title="Заметка-задача: можно отметить выполненной">☑ Задача</button>
+      <button class="add" onclick="addNote()">Добавить</button>
+      <span class="hint">Ctrl+Enter — добавить и очистить</span>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<script>
+  const STORAGE_KEY = "zapiski_notes";
+
+  function loadNotes() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveNotes(notes) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+  }
+
+  function fmtDate(ts) {
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, "0");
+    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  let searchQuery = "";
+
+  function esc(s) {
+    return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+  }
+
+  function highlight(text, q) {
+    if (!q) return esc(text);
+    const lower = text.toLowerCase();
+    const ql = q.toLowerCase();
+    let out = "";
+    let i = 0;
+    while (true) {
+      const idx = lower.indexOf(ql, i);
+      if (idx === -1) { out += esc(text.slice(i)); break; }
+      out += esc(text.slice(i, idx)) + "<mark>" + esc(text.slice(idx, idx + q.length)) + "</mark>";
+      i = idx + q.length;
+    }
+    return out;
+  }
+
+  function render() {
+    const notes = loadNotes();
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+
+    const q = searchQuery.trim();
+    const filtered = q
+      ? notes.filter(n => n.text.toLowerCase().includes(q.toLowerCase()))
+      : notes;
+
+    if (notes.length === 0) {
+      list.innerHTML = '<div class="empty">Пока пусто. Напишите первую заметку ↑</div>';
+      return;
+    }
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="empty">Ничего не найдено по «' + esc(q) + '»</div>';
+      return;
+    }
+
+    // сначала невыполненные задачи, затем всё остальное (внутри — новые сверху)
+    filtered
+      .slice()
+      .sort((a, b) => {
+        const aTop = a.type === "task" && !a.done;
+        const bTop = b.type === "task" && !b.done;
+        if (aTop !== bTop) return aTop ? -1 : 1;
+        return b.ts - a.ts;
+      })
+      .forEach(n => {
+        const el = document.createElement("div");
+        el.className = "note" + (n.type === "task" && n.done ? " done" : "");
+
+        const row = document.createElement("div");
+        row.className = "task-row";
+
+        if (n.type === "task") {
+          const check = document.createElement("button");
+          check.className = "check";
+          check.textContent = "✓";
+          check.title = n.done ? "Вернуть в работу" : "Отметить выполненной";
+          check.onclick = () => toggleDone(n.id);
+          row.append(check);
+        }
+
+        const text = document.createElement("div");
+        if (n.type === "task") text.className = "task-text";
+        text.innerHTML = highlight(n.text, q);
+        row.append(text);
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const date = document.createElement("span");
+        date.textContent = fmtDate(n.ts);
+        const del = document.createElement("button");
+        del.className = "del";
+        del.textContent = "✕";
+        del.title = "Удалить";
+        del.onclick = () => removeNote(n.id);
+        meta.append(date, del);
+
+        el.append(row, meta);
+        list.append(el);
+      });
+  }
+
+  function addNote() {
+    const input = document.getElementById("input");
+    const text = input.value.trim();
+    if (!text) return;
+
+    const notes = loadNotes();
+    notes.push({
+      id: Date.now() + Math.random(),
+      text: text,
+      ts: Date.now(),
+      type: taskMode ? "task" : "note",
+      done: false
+    });
+    saveNotes(notes);
+
+    input.value = "";
+    setTaskMode(false);
+    input.focus();
+    render();
+  }
+
+  function toggleDone(id) {
+    const notes = loadNotes();
+    const note = notes.find(n => n.id === id);
+    if (note) {
+      note.done = !note.done;
+      saveNotes(notes);
+      render();
+    }
+  }
+
+  let taskMode = false;
+  function setTaskMode(v) {
+    taskMode = v;
+    document.getElementById("taskToggle").classList.toggle("active", v);
+  }
+  document.getElementById("taskToggle").addEventListener("click", () => setTaskMode(!taskMode));
+
+  function removeNote(id) {
+    saveNotes(loadNotes().filter(n => n.id !== id));
+    render();
+  }
+
+  // Ctrl+Enter — добавить
+  document.getElementById("input").addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      addNote();
+    }
+  });
+
+  // Поиск: живая фильтрация при наборе
+  document.getElementById("search").addEventListener("input", e => {
+    searchQuery = e.target.value;
+    render();
+  });
+
+  // Клавиша / — прыгнуть в поиск; Esc — очистить
+  document.addEventListener("keydown", e => {
+    const search = document.getElementById("search");
+    if (e.key === "/" && document.activeElement !== search
+        && document.activeElement.tagName !== "TEXTAREA") {
+      e.preventDefault();
+      search.focus();
+      search.select();
+    }
+    if (e.key === "Escape" && document.activeElement === search) {
+      search.value = "";
+      searchQuery = "";
+      render();
+      search.blur();
+    }
+  });
+
+  render();
+</script>
+</body>
+</html>
