@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Записки</title>
+<title>Заметки</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -22,12 +22,48 @@
     padding: 24px 16px 60px;
   }
 
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
   h1 {
     font-size: 18px;
     font-weight: 600;
     color: #9aa0a8;
-    margin-bottom: 16px;
+    margin: 0;
   }
+
+  .tools {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .tool {
+    background: #2a2c33;
+    border: 1px solid #3a3d45;
+    color: #9aa0a8;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .tool:hover { color: #fff; border-color: #5a7dff; }
+  .tool.danger:hover { color: #fff; border-color: #ff6b6b; }
+
+  .sync-status {
+    font-size: 12px;
+    color: #6b7078;
+    margin-bottom: 14px;
+    min-height: 16px;
+  }
+  .sync-status.ok { color: #7dcf8e; }
+  .sync-status.busy { color: #9aa0a8; }
+  .sync-status.err { color: #ff6b6b; }
 
   /* Поле ввода */
   .input-area {
@@ -80,6 +116,33 @@
     color: #6b7078;
   }
 
+  /* Поиск */
+  .search-row {
+    margin-bottom: 14px;
+  }
+
+  input.search {
+    width: 100%;
+    background: #2a2c33;
+    border: 1px solid #3a3d45;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 15px;
+    color: #e8e8ea;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s;
+  }
+
+  input.search:focus { border-color: #6c8cff; }
+
+  mark {
+    background: #5a7dff;
+    color: #fff;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+
   /* Список заметок */
   .note {
     background: #26282f;
@@ -87,9 +150,12 @@
     border-radius: 12px;
     padding: 14px 16px;
     margin-bottom: 10px;
+    line-height: 1.5;
+  }
+
+  .note-text {
     white-space: pre-wrap;
     word-break: break-word;
-    line-height: 1.5;
   }
 
   .note .meta {
@@ -168,38 +234,80 @@
     font-size: 14px;
   }
 
-  /* Поиск */
-  .search-row {
+  /* Модальное окно настроек */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .modal.hidden { display: none; }
+
+  .modal-card {
+    background: #26282f;
+    border: 1px solid #3a3d45;
+    border-radius: 14px;
+    padding: 22px;
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .modal-card h2 {
+    font-size: 16px;
     margin-bottom: 14px;
   }
 
-  input.search {
+  .modal-card label {
+    display: block;
+    font-size: 12px;
+    color: #9aa0a8;
+    margin: 12px 0 4px;
+  }
+
+  .modal-card input {
     width: 100%;
     background: #2a2c33;
     border: 1px solid #3a3d45;
-    border-radius: 10px;
-    padding: 10px 14px;
-    font-size: 15px;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
     color: #e8e8ea;
     font-family: inherit;
     outline: none;
-    transition: border-color .15s;
+  }
+  .modal-card input:focus { border-color: #6c8cff; }
+
+  .modal-note {
+    font-size: 11px;
+    color: #6b7078;
+    margin-top: 10px;
+    line-height: 1.5;
   }
 
-  input.search:focus { border-color: #6c8cff; }
-
-  mark {
-    background: #5a7dff;
-    color: #fff;
-    border-radius: 3px;
-    padding: 0 2px;
+  .modal-btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
   }
-
 </style>
 </head>
 <body>
 <div class="app">
-  <h1>Заметки</h1>
+  <div class="header-row">
+    <h1>Заметки</h1>
+    <div class="tools">
+      <button class="tool" onclick="exportNotes()" title="Сохранить все заметки в файл">⬇</button>
+      <button class="tool" onclick="document.getElementById('importFile').click()" title="Загрузить заметки из файла экспорта">⬆</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importNotes(this)">
+      <button class="tool" onclick="openModal()" title="Настройки синхронизации">⚙</button>
+    </div>
+  </div>
+
+  <div class="sync-status" id="syncStatus"></div>
 
   <div class="input-area">
     <div class="search-row">
@@ -209,15 +317,40 @@
     <div class="input-row">
       <button class="toggle" id="taskToggle" title="Заметка-задача: можно отметить выполненной">☑ Задача</button>
       <button class="add" onclick="addNote()">Добавить</button>
-      <span class="hint">Ctrl+Enter — добавить и очистить</span>
+      <span class="hint">Ctrl+Enter — добавить</span>
     </div>
   </div>
 
   <div id="list"></div>
 </div>
 
+<!-- Настройки синхронизации -->
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <h2>⚙ Синхронизация через GitHub</h2>
+    <label>Приватный репозиторий для данных</label>
+    <input id="cfgRepo" placeholder="archhalls/zametki-data">
+    <label>GitHub-токен (доступ к этому репозиторию)</label>
+    <input id="cfgToken" type="password" placeholder="github_pat_…">
+    <div class="modal-btns">
+      <button class="add" onclick="saveCfg()">Сохранить</button>
+      <button class="tool" onclick="closeModal()">Отмена</button>
+      <button class="tool danger" onclick="clearCfg()">Отключить</button>
+    </div>
+    <div class="modal-note">
+      Заметки хранятся файлом notes.json в вашем приватном репозитории.
+      Токен нужен только с правом «Contents: Read and write» и только для этого репозитория.
+      Он сохраняется только на этом устройстве.
+    </div>
+  </div>
+</div>
+
 <script>
-  const STORAGE_KEY = "zapiski_notes";
+  const STORAGE_KEY = "zametki_notes";
+  const CFG_KEY = "zametki_sync_cfg";
+  const DATA_FILE = "notes.json";
+
+  /* ---------- локальное хранилище ---------- */
 
   function loadNotes() {
     try {
@@ -236,6 +369,153 @@
     const pad = n => String(n).padStart(2, "0");
     return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
+
+  /* ---------- настройки синхронизации ---------- */
+
+  function loadCfg() {
+    try {
+      const c = JSON.parse(localStorage.getItem(CFG_KEY));
+      return (c && c.repo && c.token) ? c : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function openModal() {
+    const cfg = loadCfg();
+    document.getElementById("cfgRepo").value = cfg ? cfg.repo : "";
+    document.getElementById("cfgToken").value = cfg ? cfg.token : "";
+    document.getElementById("modal").classList.remove("hidden");
+  }
+
+  function closeModal() {
+    document.getElementById("modal").classList.add("hidden");
+  }
+
+  function saveCfg() {
+    const repo = document.getElementById("cfgRepo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/\/$/, "");
+    const token = document.getElementById("cfgToken").value.trim();
+    if (!repo || !token) { alert("Заполните репозиторий и токен."); return; }
+    localStorage.setItem(CFG_KEY, JSON.stringify({ repo, token }));
+    closeModal();
+    syncNow();
+  }
+
+  function clearCfg() {
+    localStorage.removeItem(CFG_KEY);
+    closeModal();
+    setStatus("", "");
+    render();
+  }
+
+  /* ---------- GitHub API ---------- */
+
+  function b64encodeUtf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    bytes.forEach(b => bin += String.fromCharCode(b));
+    return btoa(bin);
+  }
+
+  function b64decodeUtf8(b64) {
+    const bin = atob(b64.replace(/\s/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  async function ghGet() {
+    const cfg = loadCfg();
+    const res = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${DATA_FILE}`, {
+      headers: { "Authorization": "Bearer " + cfg.token, "Accept": "application/vnd.github+json" }
+    });
+    if (res.status === 404) return null; // файла ещё нет
+    if (!res.ok) throw new Error("GitHub вернул " + res.status);
+    const j = await res.json();
+    return { sha: j.sha, notes: JSON.parse(b64decodeUtf8(j.content)) };
+  }
+
+  async function ghPut(notes, sha) {
+    const cfg = loadCfg();
+    const body = {
+      message: "Заметки: автосохранение (" + notes.length + ")",
+      content: b64encodeUtf8(JSON.stringify(notes))
+    };
+    if (sha) body.sha = sha;
+    const res = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${DATA_FILE}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": "Bearer " + cfg.token,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error("GitHub вернул " + res.status);
+  }
+
+  /* ---------- слияние ---------- */
+
+  function mergeNotes(a, b) {
+    const map = new Map();
+    [...a, ...b].forEach(n => {
+      if (!n || typeof n.text !== "string") return;
+      const old = map.get(n.id);
+      if (!old || (n.ts || 0) > (old.ts || 0)) map.set(n.id, n);
+    });
+    return [...map.values()];
+  }
+
+  /* ---------- синхронизация ---------- */
+
+  function setStatus(text, cls) {
+    const el = document.getElementById("syncStatus");
+    el.textContent = text;
+    el.className = "sync-status " + (cls || "");
+  }
+
+  let syncing = false;
+  let pushTimer = null;
+
+  async function syncNow() {
+    if (syncing) return;
+    const cfg = loadCfg();
+    if (!cfg) {
+      setStatus("Синхронизация не настроена — нажмите ⚙", "err");
+      return;
+    }
+    syncing = true;
+    setStatus("Синхронизация…", "busy");
+    try {
+      const remote = await ghGet();
+      const local = loadNotes();
+
+      let toPush;
+      if (remote) {
+        const merged = mergeNotes(local, remote.notes || []);
+        saveNotes(merged);
+        toPush = merged;
+      } else {
+        toPush = local;
+      }
+      render();
+
+      if (toPush.length > 0) {
+        await ghPut(toPush, remote ? remote.sha : null);
+      }
+      setStatus("Синхронизировано ✓ (" + toPush.length + ")", "ok");
+    } catch (e) {
+      setStatus("Не синхронизировано: " + e.message + " — данные сохранены локально", "err");
+    }
+    syncing = false;
+  }
+
+  function scheduleSync() {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(syncNow, 2500);
+  }
+
+  /* ---------- отрисовка ---------- */
 
   let searchQuery = "";
 
@@ -305,6 +585,7 @@
 
         const text = document.createElement("div");
         if (n.type === "task") text.className = "task-text";
+        text.classList.add("note-text");
         text.innerHTML = highlight(n.text, q);
         row.append(text);
 
@@ -324,6 +605,8 @@
       });
   }
 
+  /* ---------- действия ---------- */
+
   function addNote() {
     const input = document.getElementById("input");
     const text = input.value.trim();
@@ -331,7 +614,7 @@
 
     const notes = loadNotes();
     notes.push({
-      id: Date.now() + Math.random(),
+      id: Date.now() + "-" + Math.random().toString(36).slice(2),
       text: text,
       ts: Date.now(),
       type: taskMode ? "task" : "note",
@@ -343,6 +626,7 @@
     setTaskMode(false);
     input.focus();
     render();
+    scheduleSync();
   }
 
   function toggleDone(id) {
@@ -352,7 +636,14 @@
       note.done = !note.done;
       saveNotes(notes);
       render();
+      scheduleSync();
     }
+  }
+
+  function removeNote(id) {
+    saveNotes(loadNotes().filter(n => n.id !== id));
+    render();
+    scheduleSync();
   }
 
   let taskMode = false;
@@ -362,12 +653,40 @@
   }
   document.getElementById("taskToggle").addEventListener("click", () => setTaskMode(!taskMode));
 
-  function removeNote(id) {
-    saveNotes(loadNotes().filter(n => n.id !== id));
-    render();
+  /* ---------- экспорт / импорт (файлом) ---------- */
+
+  function exportNotes() {
+    const blob = new Blob([JSON.stringify(loadNotes(), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "zametki-backup.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
   }
 
-  // Ctrl+Enter — добавить
+  function importNotes(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        if (!Array.isArray(imported)) throw new Error("bad format");
+        const notes = mergeNotes(loadNotes(), imported);
+        saveNotes(notes);
+        render();
+        scheduleSync();
+        alert("Импортировано. Всего заметок: " + notes.length);
+      } catch (e) {
+        alert("Не удалось прочитать файл. Нужен файл экспорта (.json).");
+      }
+      input.value = "";
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------- события ---------- */
+
   document.getElementById("input").addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
@@ -375,17 +694,16 @@
     }
   });
 
-  // Поиск: живая фильтрация при наборе
   document.getElementById("search").addEventListener("input", e => {
     searchQuery = e.target.value;
     render();
   });
 
-  // Клавиша / — прыгнуть в поиск; Esc — очистить
   document.addEventListener("keydown", e => {
     const search = document.getElementById("search");
     if (e.key === "/" && document.activeElement !== search
-        && document.activeElement.tagName !== "TEXTAREA") {
+        && document.activeElement.tagName !== "TEXTAREA"
+        && document.activeElement.tagName !== "INPUT") {
       e.preventDefault();
       search.focus();
       search.select();
@@ -396,9 +714,24 @@
       render();
       search.blur();
     }
+    if (e.key === "Escape" && !document.getElementById("modal").classList.contains("hidden")) {
+      closeModal();
+    }
   });
 
+  // синхронизация при возврате к вкладке и по расписанию
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && loadCfg()) syncNow();
+  });
+  setInterval(() => { if (loadCfg() && !document.hidden) syncNow(); }, 60000);
+
+  // старт
   render();
+  if (loadCfg()) {
+    syncNow();
+  } else {
+    setStatus("Синхронизация не настроена — нажмите ⚙", "err");
+  }
 </script>
 </body>
 </html>
