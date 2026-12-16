@@ -141,18 +141,24 @@
   }
   .remind-row input:focus { border-color: #6c8cff; }
 
-  /* Напоминание: мелко, синим, в правом верхнем углу заметки */
-  .bell {
-    position: absolute;
-    top: 9px;
-    right: 16px;
-    max-width: 55%;
-    text-align: right;
-    font-size: 12px;
-    color: #6c8cff;
-    line-height: 1.3;
+  /* Напоминание: дата крупно слева, значок колокольчика мелко справа */
+  .bell-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 8px;
   }
-  .bell.overdue { color: #ff6b6b; }
+  .bell-date {
+    font-size: 24px;
+    color: #6c8cff;
+    line-height: 1.2;
+  }
+  .bell-icon {
+    flex: none;
+    font-size: 13px;
+  }
+  .bell-row.overdue .bell-date { color: #ff6b6b; }
 
   /* Поиск */
   .search-row {
@@ -191,9 +197,6 @@
     line-height: 1.5;
     position: relative;
   }
-
-  /* заметка с напоминанием: оставляем место под колокольчик сверху справа */
-  .note:has(.bell) { padding-top: 30px; }
 
   .note-text {
     white-space: pre-wrap;
@@ -650,12 +653,19 @@
 
         // Напоминание — первым элементом заметки
         if (n.reminder) {
-          const bell = document.createElement("div");
           const due = new Date(n.reminder).getTime();
           const overdue = !n.reminded && due <= Date.now() && !(n.type === "task" && n.done);
-          bell.textContent = "🔔 " + fmtBell(due);
-          bell.className = "bell" + (overdue ? " overdue" : "");
-          el.append(bell);
+
+          const bellRow = document.createElement("div");
+          bellRow.className = "bell-row" + (overdue ? " overdue" : "");
+          const bellDate = document.createElement("span");
+          bellDate.className = "bell-date";
+          bellDate.textContent = fmtBell(due);
+          const bellIcon = document.createElement("span");
+          bellIcon.className = "bell-icon";
+          bellIcon.textContent = "🔔";
+          bellRow.append(bellDate, bellIcon);
+          el.append(bellRow);
         }
 
         const row = document.createElement("div");
