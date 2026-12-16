@@ -32,6 +32,23 @@
     margin-bottom: 8px;
   }
 
+  .header-left {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .now {
+    font-size: 15px;
+    color: #6c8cff;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 480px) {
+    .now { display: none; }
+  }
+
   h1 {
     font-size: 18px;
     font-weight: 600;
@@ -201,6 +218,21 @@
   .note-text {
     white-space: pre-wrap;
     word-break: break-word;
+    cursor: text;
+  }
+
+  textarea.edit-area {
+    width: 100%;
+    min-height: 60px;
+    background: #2a2c33;
+    border: 1px solid #6c8cff;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 15px;
+    color: #e8e8ea;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
   }
 
   .note .meta {
@@ -343,7 +375,10 @@
 <body>
 <div class="app">
   <div class="header-row">
-    <h1>Заметки</h1>
+    <div class="header-left">
+      <h1>Заметки</h1>
+      <span class="now" id="now"></span>
+    </div>
     <div class="tools">
       <button class="tool" onclick="exportNotes()" title="Сохранить все заметки в файл">⬇</button>
       <button class="tool" onclick="document.getElementById('importFile').click()" title="Загрузить заметки из файла экспорта">⬆</button>
@@ -684,6 +719,8 @@
         if (n.type === "task") text.className = "task-text";
         text.classList.add("note-text");
         text.innerHTML = highlight(n.text, q);
+        text.title = "Клик — редактировать";
+        text.onclick = () => startEdit(n.id, text);
         row.append(text);
 
         const meta = document.createElement("div");
@@ -733,6 +770,43 @@
     input.focus();
     render();
     scheduleSync();
+  }
+
+  function startEdit(id, textEl) {
+    const notes = loadNotes();
+    const note = notes.find(n => n.id === id);
+    if (!note || note.deleted) return;
+    if (textEl.querySelector("textarea")) return; // уже редактируется
+
+    const ta = document.createElement("textarea");
+    ta.className = "edit-area";
+    ta.value = note.text;
+    textEl.innerHTML = "";
+    textEl.append(ta);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+
+    let finished = false;
+    const finish = save => {
+      if (finished) return;
+      finished = true;
+      if (save) {
+        const val = ta.value.replace(/\s+$/, "");
+        if (val && val !== note.text) {
+          note.text = val;
+          note.ts = Date.now(); // свежий ts — правка победит при слиянии устройств
+          saveNotes(notes);
+          scheduleSync();
+        }
+      }
+      render();
+    };
+
+    ta.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); finish(true); }
+      if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    });
+    ta.addEventListener("blur", () => finish(true));
   }
 
   function toggleDone(id) {
@@ -891,6 +965,16 @@
 
   // проверка напоминаний каждые 15 секунд
   setInterval(checkReminders, 15000);
+
+  // текущие дата и время в шапке
+  function updateNow() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    document.getElementById("now").textContent =
+      `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  updateNow();
+  setInterval(updateNow, 5000);
 
   // service worker: офлайн-режим (только на https, локально не нужен)
   if ("serviceWorker" in navigator && location.protocol === "https:") {
