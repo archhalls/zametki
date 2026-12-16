@@ -141,11 +141,13 @@
   }
   .remind-row input:focus { border-color: #6c8cff; }
 
-  .bell-overdue {
-    color: #ff6b6b;
-    font-weight: 600;
-    margin-right: 8px;
+  /* Дата/время напоминания: крупно, синим, вверху заметки */
+  .bell {
+    font-size: 24px;
+    color: #6c8cff;
+    margin-bottom: 8px;
   }
+  .bell.overdue { color: #ff6b6b; }
 
   /* Поиск */
   .search-row {
@@ -621,6 +623,16 @@
         const el = document.createElement("div");
         el.className = "note" + (n.type === "task" && n.done ? " done" : "");
 
+        // Напоминание — первым элементом заметки
+        if (n.reminder) {
+          const bell = document.createElement("div");
+          const due = new Date(n.reminder).getTime();
+          const overdue = !n.reminded && due <= Date.now() && !(n.type === "task" && n.done);
+          bell.textContent = "🔔 " + fmtDate(due);
+          bell.className = "bell" + (overdue ? " overdue" : "");
+          el.append(bell);
+        }
+
         const row = document.createElement("div");
         row.className = "task-row";
 
@@ -643,14 +655,6 @@
         meta.className = "meta";
         const date = document.createElement("span");
         date.textContent = fmtDate(n.ts);
-        if (n.reminder) {
-          const bell = document.createElement("span");
-          const due = new Date(n.reminder).getTime();
-          const overdue = !n.reminded && due <= Date.now() && !(n.type === "task" && n.done);
-          bell.textContent = "🔔 " + fmtDate(due);
-          if (overdue) bell.className = "bell-overdue";
-          meta.append(bell);
-        }
         const del = document.createElement("button");
         del.className = "del";
         del.textContent = "✕";
