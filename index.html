@@ -408,6 +408,8 @@
     return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  const DAYS = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+
   /* ---------- настройки синхронизации ---------- */
 
   function loadCfg() {
@@ -610,13 +612,14 @@
       return;
     }
 
-    // сначала невыполненные задачи, затем всё остальное (внутри — новые сверху)
+    // порядок: 1) невыполненные задачи 2) обычные заметки 3) выполненные задачи — в самый низ;
+    // внутри групп — новые сверху
+    const group = n => (n.type === "task" ? (n.done ? 2 : 0) : 1);
     filtered
       .slice()
       .sort((a, b) => {
-        const aTop = a.type === "task" && !a.done;
-        const bTop = b.type === "task" && !b.done;
-        if (aTop !== bTop) return aTop ? -1 : 1;
+        const ga = group(a), gb = group(b);
+        if (ga !== gb) return ga - gb;
         return b.ts - a.ts;
       })
       .forEach(n => {
@@ -628,7 +631,7 @@
           const bell = document.createElement("div");
           const due = new Date(n.reminder).getTime();
           const overdue = !n.reminded && due <= Date.now() && !(n.type === "task" && n.done);
-          bell.textContent = "🔔 " + fmtDate(due);
+          bell.textContent = "🔔 " + DAYS[new Date(due).getDay()] + ", " + fmtDate(due);
           bell.className = "bell" + (overdue ? " overdue" : "");
           el.append(bell);
         }
